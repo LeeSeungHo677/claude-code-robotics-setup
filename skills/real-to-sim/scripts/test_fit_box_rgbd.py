@@ -14,7 +14,7 @@ import tempfile
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("fb", os.path.join(HERE, "fit_box_rgbd.py"))
+spec = importlib.util.spec_from_file_location("fb", os.environ.get("FIT_BOX_IMPL", os.path.join(HERE, "fit_box_rgbd.py")))
 fb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fb)
 fails = []
@@ -47,7 +47,7 @@ def look_at(eye, target):
     return T
 
 
-def box_parts(center_xy, yaw):
+def box_parts(center_xy, yaw, WALL=WALL):
     """열린 상자 = 바닥 + 벽 4개. (중심 world, 반치수 box frame, R)"""
     L, W, H = DIMS
     c, s = math.cos(yaw), math.sin(yaw)
@@ -96,9 +96,10 @@ def render(T_wc, parts):
     return depth, box_mask.reshape(HW), table_mask
 
 
-def scene(center=(0.62, -0.10), yaw=math.radians(23), eye=(0.0, 0.0, 1.45), noise=0.002, drop=0.2, seed=1):
-    T = look_at(np.array(eye), (0.6, -0.05, TABLE_Z))
-    depth, m, tm = render(T, box_parts(center, yaw))
+def scene(center=(0.62, -0.10), yaw=math.radians(23), eye=(0.0, 0.0, 1.45), noise=0.002, drop=0.2, seed=1,
+          wall=WALL, target=(0.6, -0.05, TABLE_Z)):
+    T = look_at(np.array(eye), target)
+    depth, m, tm = render(T, box_parts(center, yaw, wall))
     rng = np.random.default_rng(seed)
     depth = depth + rng.normal(0, noise, depth.shape) * (depth > 0)
     m = m & (rng.random(m.shape) > drop)
@@ -154,6 +155,49 @@ err_h = np.linalg.norm(np.array(rh["center_bottom_world"][:2]) - TRUE_C)
 # 처음 판은 경고 없이 24 cm 틀렸다 — 모서리 하나는 어느 팔이 긴 변인지 못 가른다. 맞히거나, 못 맞히면 반드시 경고
 check("모서리만 보이면: 1 cm 안이거나 모호함/변 부족 경고", err_h < 0.01 or any(("모호" in w) or ("직교" in w) for w in rh["warnings"]),
       (err_h, rh["warnings"]))
+
+# ── 2026-12-11 실데이터 불합격 재현: 벽을 안쪽 면으로만 볼 때 ─────────────────────────────
+# 실기 머리 카메라는 상자 위에서 내려다봐 옆벽(-W)을 안쪽 면으로만 보고, 몸 쪽 벽(+W)은 탁자에 가렸다.
+# 처음 판은 벽 띠 잔차(벽 두께 안 어디든 0)라 바깥 면을 안쪽 면 자리에 놓아 벽 두께만큼 끌려갔고 경고도 없었다.
+THICK = 0.0225
+C2, Y2 = np.array([0.62, -0.10]), math.radians(3)
+d2, m2, _, T2 = scene(center=C2, yaw=Y2, eye=(0.30, -0.06, 1.35), wall=THICK, seed=5, target=(0.66, -0.10, TABLE_Z))
+P2 = fb.to_world(T2, fb.backproject(d2, K, m2))
+cy_, sy_ = math.cos(Y2), math.sin(Y2)
+yb = -(P2[:, 0] - C2[0]) * sy_ + (P2[:, 1] - C2[1]) * cy_       # 상자 좌표 y
+P2 = P2[yb < DIMS[1] / 2 - THICK - 0.01]                          # +W 벽(안·위) 가림
+P2 = P2[P2[:, 2] - TABLE_Z < DIMS[2] - 0.012]                      # 얇은 테두리 윗면은 깊이가 거의 안 잡힌다
+r5 = fb.fit_box(P2, DIMS, plane, T2[:3, 3], wall=THICK)
+e5 = np.linalg.norm(np.array(r5["center_bottom_world"][:2]) - C2)
+check("안쪽 면만 보이는 벽 — 중심 < 6 mm", e5 < 0.006, (e5, r5["center_bottom_world"], r5.get("faces_observed")))
+check("안쪽 면만 보이는 벽 — yaw < 1°", yaw_err(r5["yaw_rad"], Y2) < 1.0, r5["yaw_deg"])
+check("안쪽 면 한 장뿐인 축은 '벽 두께 가정' 경고", any("벽 두께" in w for w in r5["warnings"]), r5["warnings"])
+# wall 을 1 cm 틀리게 주면 그 축만 ~1 cm 움직인다 — 경고가 말한 그대로
+r6 = fb.fit_box(P2, DIMS, plane, T2[:3, 3], wall=THICK - 0.01)
+dv = np.array(r6["center_bottom_world"][:2]) - np.array(r5["center_bottom_world"][:2])
+ew = np.array([-sy_, cy_])
+check("wall 1 cm 오차 → W 축으로 0.6–1.4 cm, L 축으로 < 4 mm", 0.006 < abs(dv @ ew) < 0.014 and abs(dv @ np.array([cy_, sy_])) < 0.004,
+      (dv @ ew, dv @ np.array([cy_, sy_])))
+
+# 바로 위에서 보면 네 벽 모두 안쪽 면 — 한 축의 두 안쪽 면이 보이면 중심은 wall 값에 기대지 않는다
+d7, m7, _, T7 = scene(center=C2, yaw=Y2, eye=(0.63, -0.09, 1.40), wall=THICK, seed=7, target=(0.62, -0.10, TABLE_Z))
+P7 = fb.to_world(T7, fb.backproject(d7, K, m7))
+P7 = P7[P7[:, 2] - TABLE_Z < DIMS[2] - 0.012]
+r7 = {w: fb.fit_box(P7, DIMS, plane, T7[:3, 3], wall=w) for w in (THICK - 0.01, THICK, THICK + 0.01)}
+e7 = [np.linalg.norm(np.array(r["center_bottom_world"][:2]) - C2) for r in r7.values()]
+check("위에서 본 상자(안쪽 면 4장) — wall ±1 cm 에도 중심 < 4 mm", max(e7) < 0.004, e7)
+check("위에서 본 상자 — 벽 두께 경고 없음", not any("벽 두께" in w for w in r7[THICK]["warnings"]), r7[THICK]["warnings"])
+
+# 여러 시점·yaw 에서 반복 (N=12): 처음 판이 경고 없이 1 cm 넘게 틀리던 조건
+ok = 0
+for i, (ex, ey, yd) in enumerate([(x, y, yd) for x in (0.25, 0.32) for y in (-0.10, -0.02) for yd in (-4, 3, 8)][:12]):
+    dd, mm, _, TT = scene(center=C2, yaw=math.radians(yd), eye=(ex, ey, 1.35), wall=THICK, seed=20 + i,
+                          target=(0.66, -0.10, TABLE_Z))
+    PP = fb.to_world(TT, fb.backproject(dd, K, mm))
+    PP = PP[PP[:, 2] - TABLE_Z < DIMS[2] - 0.012]
+    rr = fb.fit_box(PP, DIMS, plane, TT[:3, 3], wall=THICK)
+    ok += np.linalg.norm(np.array(rr["center_bottom_world"][:2]) - C2) < 0.006 and yaw_err(rr["yaw_rad"], math.radians(yd)) < 1.0
+check("테두리 윗면 없는 시점 12개 중 12개가 중심 < 6 mm · yaw < 1°", ok == 12, ok)
 
 # 광선 길이 depth 변환
 fx, fy, cx, cy = K

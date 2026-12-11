@@ -11,12 +11,15 @@ config.json (단위 m·rad, 경로는 config 기준 상대경로 허용):
   K            [fx, fy, cx, cy] — depth 격자의 내부 파라미터
   T_world_cam  4x4 — 카메라(OpenCV 광학 좌표: x 오른쪽, y 아래, z 앞) 점을 world 로 옮기는 변환. **필수, 기본값 없음**
   dims         [L, W, H] 바깥 치수 (L 이 긴 변)
-  wall         벽 두께 (열린 상자). 닫힌 상자는 생략 → 윗면 점은 '안쪽'으로만 쓴다
+  wall         벽 두께 (열린 상자). 닫힌 상자는 생략 → 윗면 점은 '안쪽'으로만 쓴다.
+               **보이는 벽 높이(윗면 아래 1–10 cm)에서의 두께**를 실측해 넣는다 — 벽이 기울어 아래로 두꺼워지면 그 높이 값.
+               안쪽 면 한 장만 보이는 축은 이 값이 틀린 만큼 중심이 틀린다 (경고가 나온다)
   plane        {"n": [..], "d": ..}  world 지지면 n·p + d = 0 (n 은 위쪽). 없으면 plane_mask 로 RANSAC
   plane_mask   HxW .npy (bool) — 지지면 픽셀 (plane 이 없을 때)
   init_yaw     선택 — 시작 yaw(rad). 없으면 minAreaRect 로 시작하고 90° 돌린 것도 함께 시도
 
-출력 JSON: 상자 바닥 중심(world), yaw(지지면 위, 아래 e1 기준), 4x4 자세, 잔차(m), 관측된 변, 경고.
+출력 JSON: 상자 바닥 중심(world), yaw(지지면 위, 아래 e1 기준), 4x4 자세, 잔차(m), 관측된 변, 벽마다 보인 면(바깥/안쪽), 경고.
+벽 점은 카메라 위치로 '보이는 면'(카메라가 벽 바깥이면 바깥 면, 안쪽이면 안쪽 면)을 정해 그 면까지 거리로 맞춘다.
 이 스크립트는 카메라 자세가 맞다는 전제에서만 맞다 — 같은 방법을 **치수·위치를 아는 다른 물체**에 먼저 돌려 오차를 기록한다.
 """
 import argparse
@@ -84,6 +87,13 @@ def plane_frame(n, d, up_hint):
     return o, e1, np.cross(n, e1), n, d
 
 
+def _rect_sd(params, pts2, L, W):
+    """바깥 사각형까지의 부호 거리 (안쪽 음수)."""
+    x, y = _box_xy(params, pts2)
+    dx, dy = np.abs(x) - L / 2, np.abs(y) - W / 2
+    return np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) + np.minimum(np.maximum(dx, dy), 0)
+
+
 def _rect_residual(params, pts2, L, W, band):
     """점이 바깥 사각형 테두리에서 band 두께 안에 있으면 0, 밖이면 거리."""
     cx, cy, th = params
@@ -99,6 +109,56 @@ def _rect_residual(params, pts2, L, W, band):
     sd = outside + inside
     # 허용 구간 [-band, 0]
     return np.where(sd > 0, sd, np.where(sd < -band, -band - sd, 0.0))
+
+
+# 벽 면 판정 (2026-12-11 실데이터 불합격 후 추가).
+# 벽 띠 잔차만 쓰면 점이 두께 안 어디에 있어도 0 이라, 안쪽 면만 보이는 벽은 바깥 면이 안쪽 면 자리로 끌려간다.
+# 수직 면은 카메라가 그 면의 바깥 방향에 있을 때만 보인다 → 카메라 위치로 '보이는 면' 을 정해 그 면까지 거리를 잔차로 준다.
+RIM_TOL = 0.012      # 윗면에서 이만큼 안쪽(아래)까지는 테두리 윗면으로 본다 — 두께 전체에 퍼져 있으니 띠 잔차
+
+
+def _box_xy(params, pts2):
+    cx, cy, th = params
+    c, s = math.cos(th), math.sin(th)
+    q = pts2 - (cx, cy)
+    return q[:, 0] * c + q[:, 1] * s, -q[:, 0] * s + q[:, 1] * c
+
+
+def _face_labels(params, pts2, hts, L, W, H, wall, cam2):
+    """점마다 (벽, 면): 벽 0..3 = +L -L +W -W, 면 1=바깥 · -1=안쪽 · 0=테두리 윗면/판정 불가. 그리고 면 좌표."""
+    x, y = _box_xy(params, pts2)
+    kx, ky = _box_xy(params, cam2[None, :])
+    kx, ky = float(kx[0]), float(ky[0])
+    on_l = (L / 2 - np.abs(x)) <= (W / 2 - np.abs(y))
+    sgn = np.where(on_l, np.sign(x), np.sign(y))
+    sgn[sgn == 0] = 1
+    half = np.where(on_l, L / 2, W / 2)
+    cam_n = np.where(on_l, kx, ky) * sgn                  # 카메라의 그 벽 바깥 방향 좌표
+    t = wall or 0.0
+    face = np.where(cam_n > half, 1, np.where((cam_n < half - t) & (t > 0), -1, 0))
+    face = np.where(hts > H - RIM_TOL, 0, face)
+    if not wall:                                         # 닫힌 상자: 옆면은 바깥 면뿐
+        face = np.where((hts <= H - RIM_TOL) & (cam_n > half), 1, np.where(hts > H - RIM_TOL, 0, face))
+    wall_id = np.where(on_l, np.where(sgn > 0, 0, 1), np.where(sgn > 0, 2, 3))
+    return wall_id, face, x, y, sgn, half
+
+
+def _box_residual(params, pts2, hts, L, W, H, wall, cam2, band, min_pts=30):
+    wall_id, face, x, y, sgn, half = _face_labels(params, pts2, hts, L, W, H, wall, cam2)
+    on_l = wall_id < 2
+    # 바깥 면이 보이는 축에서는 안쪽 면을 '바깥 사각형을 넘지 않는다' 는 한쪽 제약으로만 쓴다.
+    # 면 잔차·띠 잔차 모두 wall 값에 기대므로, wall 이 틀리면 바깥 면이 정한 위치를 안쪽 면이 끌어당긴다 (테스트로 확인: 0.8 cm).
+    weak = np.zeros(len(face), bool)
+    for ax_mask in (on_l, ~on_l):
+        if ((face > 0) & ax_mask).sum() >= min_pts:
+            weak |= ax_mask & (face < 0)
+    target = sgn * np.where(face > 0, half, half - (wall or 0.0))
+    normal = np.where(on_l, x, y) - target
+    tang = np.where(on_l, np.maximum(np.abs(y) - W / 2, 0), np.maximum(np.abs(x) - L / 2, 0))
+    r_face = np.hypot(normal, tang)
+    r_band = _rect_residual(params, pts2, L, W, band)
+    r_out = np.maximum(_rect_sd(params, pts2, L, W), 0)
+    return np.where(weak, r_out, np.where(face != 0, r_face, r_band))
 
 
 def _edge_support(params, pts2, L, W, band, min_pts):
@@ -138,6 +198,8 @@ def fit_box(P_world, dims, plane, cam_pos, wall=None, init_yaw=None, min_edge_pt
         warn.append(f"상자 높이 대역의 점이 {int(keep.sum())}개 — 마스크·평면·T_world_cam 을 확인")
         keep = h > 0.01
     pts2 = np.stack([(P_world[keep] - o) @ e1, (P_world[keep] - o) @ e2], axis=1)
+    hts = h[keep]
+    cam2 = np.array([(cam_pos - o) @ e1, (cam_pos - o) @ e2])
     band = wall if wall else min(L, W) / 2                # 닫힌 상자: 사각형 안이면 0
     # 여러 시작점: yaw 4방향 × 사각형을 점 무리의 네 극단(최소/최대 x·y)에 붙인 중심.
     # 모서리 하나만 보이면 minAreaRect 중심이 상자 중심과 멀어 엉뚱한 모서리에 붙는다 (테스트로 확인).
@@ -155,6 +217,9 @@ def fit_box(P_world, dims, plane, cam_pos, wall=None, init_yaw=None, min_edge_pt
                 c0 = R @ np.array([lx, ly])
                 r = least_squares(_rect_residual, [c0[0], c0[1], th], args=(pts2, L, W, band),
                                   loss="soft_l1", f_scale=0.005)
+                # 띠 잔차로 자리를 잡은 뒤, 보이는 면까지 거리로 다시 맞춘다 (면 판정이 자세에 따라 바뀌므로 2단계)
+                r = least_squares(_box_residual, r.x, args=(pts2, hts, L, W, H, wall, cam2, band),
+                                  loss="soft_l1", f_scale=0.005)
                 sols.append(r)
     sols.sort(key=lambda r: r.cost)
     best = sols[0]
@@ -166,10 +231,21 @@ def fit_box(P_world, dims, plane, cam_pos, wall=None, init_yaw=None, min_edge_pt
             break
     cx, cy, th = best.x
     th = (th + math.pi / 2) % math.pi - math.pi / 2       # 180° 대칭 — (-90°, 90°] 로
-    res = np.abs(_rect_residual([cx, cy, th], pts2, L, W, band))
+    res = np.abs(_box_residual([cx, cy, th], pts2, hts, L, W, H, wall, cam2, band))
     counts, seen = _edge_support([cx, cy, th], pts2, L, W, band, min_edge_pts)
     if not ({"+L", "-L"} & set(seen) and {"+W", "-W"} & set(seen)):
         warn.append(f"직교하는 두 변이 다 보이지 않음 (관측: {seen or '없음'}) — 한 방향 위치가 정해지지 않는다")
+    wid, face, *_ = _face_labels([cx, cy, th], pts2, hts, L, W, H, wall, cam2)
+    names = ["+L", "-L", "+W", "-W"]
+    faces = {nm: {"outer": int(((wid == i) & (face > 0)).sum()), "inner": int(((wid == i) & (face < 0)).sum()),
+                  "rim_or_undecided": int(((wid == i) & (face == 0)).sum())} for i, nm in enumerate(names)}
+    if wall:
+        for axis, pair in (("L(긴 변)", ("+L", "-L")), ("W(짧은 변)", ("+W", "-W"))):
+            outer = [k for k in pair if faces[k]["outer"] >= min_edge_pts]
+            inner = [k for k in pair if faces[k]["inner"] >= min_edge_pts]
+            if not outer and len(inner) == 1:
+                warn.append(f"{axis} 방향 위치가 벽 두께 가정(wall={wall} m)에 기댄다 — 이 축은 {inner[0]} 벽의 안쪽 면만 보인다. "
+                            "wall 이 1 cm 틀리면 중심도 그 축으로 1 cm 틀린다 → 벽 두께를 실측하거나 바깥 면이 보이는 시점을 더한다")
     if not wall:
         warn.append("닫힌 상자 모드: 윗면 점은 '안쪽' 제약뿐 — 옆면이 보이는 변만 위치를 정한다")
     center = o + cx * e1 + cy * e2
@@ -183,7 +259,7 @@ def fit_box(P_world, dims, plane, cam_pos, wall=None, init_yaw=None, min_edge_pt
         "T_world_box": T.round(6).tolist(),
         "plane": {"n": n.round(6).tolist(), "d": round(float(d), 6)},
         "residual_m": {"median": round(float(np.median(res)), 5), "p90": round(float(np.percentile(res, 90)), 5)},
-        "n_points": int(len(pts2)), "edge_points": counts, "edges_observed": seen,
+        "n_points": int(len(pts2)), "edge_points": counts, "edges_observed": seen, "faces_observed": faces,
         "warnings": warn,
     }
 
