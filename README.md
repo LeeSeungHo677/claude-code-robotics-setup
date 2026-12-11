@@ -51,7 +51,7 @@ cd claude-code-robotics-setup
 
 | | 무엇 | 언제 로드되나 |
 |---|---|---|
-| **skills/** 89 | ROS 2·Nav2·SLAM·매니퓰레이션·인지/학습·시뮬·안전·플릿 운영 + 웹/백엔드/인프라 | 필요할 때만 (개수가 늘어도 비용 없음) |
+| **skills/** 90 | ROS 2·Nav2·SLAM·매니퓰레이션·인지/학습·시뮬·안전·플릿 운영 + 웹/백엔드/인프라 | 필요할 때만 (개수가 늘어도 비용 없음) |
 | **agents/** 14 | `ros2-reviewer` `robot-safety-reviewer` `robotics-architect` 등 | 이름을 불러야 옴 |
 | **commands/** 49 | `/robot:diagnose` `/robot:preflight` `/ros2:new-node` `/setup:tree` … | 슬래시로 호출 |
 | **hooks/** 9 | 위험 명령 차단, 시크릿 차단(파일·외부 요청), colcon 생성물 편집 차단, 프로젝트 check 파일 수정 차단, 세션 시작 배너·인수인계, 버전 감시, 도구 실행 기록, 외부 콘텐츠 지시문 표시, 편집한 `.py` 린트 결과 첨부(opt-in) | 매 도구 호출 |

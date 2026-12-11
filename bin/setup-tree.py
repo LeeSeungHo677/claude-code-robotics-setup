@@ -106,7 +106,7 @@ SKILL_GROUPS = [
         "rl-training", "imitation-learning", "vla-vlm-robotics", "ml-pipeline",
         "gpu-optimization", "cloud-gpu-job"]),
     ("시뮬레이션 · sim2real", [
-        "mujoco", "gazebo", "nvidia-isaac", "sim-to-real-check"]),
+        "mujoco", "gazebo", "nvidia-isaac", "sim-to-real-check", "real-to-sim"]),
     ("하드웨어 · 통신 · 원격", [
         "fieldbus-comm", "robot-networking", "teleoperation"]),
     ("현장 운영 · 안전 · 데이터", [
