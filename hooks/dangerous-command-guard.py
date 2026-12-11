@@ -299,6 +299,43 @@ def data_clobber(sub, cwd):
     return None
 
 
+def data_bulk_delete(sub, cwd):
+    """rm 없이 데이터를 지우는 경로 — `find … -delete`, `rsync --delete…` 의 대상이 기록 데이터면 그 경로."""
+    try:
+        toks = shlex.split(sub)
+    except ValueError:
+        return None
+    if not toks:
+        return None
+    cmd, args = os.path.basename(toks[0].lstrip("\\")), toks[1:]
+    base = cwd or os.getcwd()
+
+    def is_data(p):
+        raw = os.path.expanduser(p)
+        full = raw if re.search(r"[$*?`]", raw) else os.path.normpath(os.path.join(base, raw))
+        return DATA_PATH_RX.search(full.rstrip("/") + "/") or DATA_PATH_RX.search(full)
+
+    if cmd == "find" and "-delete" in args:
+        starts = []
+        for a in args:
+            if a.startswith(("-", "(", "!")):
+                break
+            starts.append(a)
+        for p in starts or ["."]:
+            if is_data(p):
+                return p
+        for i, a in enumerate(args[:-1]):            # -name '*.mcap' 처럼 패턴이 데이터를 가리키는 경우
+            if a in ("-name", "-iname", "-path", "-ipath", "-regex") and DATA_PATH_RX.search(args[i + 1].lstrip("*")):
+                return args[i + 1]
+    if cmd == "rsync" and any(a == "--del" or a.startswith("--delete") for a in args):
+        if any(a in ("--dry-run",) or (a[:1] == "-" and a[1:2] != "-" and "n" in a) for a in args):
+            return None
+        nonopt = [a for a in args if not a.startswith("-")]
+        if len(nonopt) >= 2 and not re.match(r"^[\w.-]+@?[\w.-]*:", nonopt[-1]) and is_data(nonopt[-1]):
+            return nonopt[-1]
+    return None
+
+
 def _cd(sub, cwd):
     try:
         toks = shlex.split(sub)
@@ -356,6 +393,10 @@ def decide(command, cwd=None):
         if hit:
             return "ask", (f"기존 기록 데이터 덮어쓰기({hit}) — rosbag/데이터셋은 재수집 비용이 큽니다. "
                            f"새 이름으로 쓰거나 cp -n 을 쓰세요"), sub
+        hit = data_bulk_delete(sub, cur)
+        if hit:
+            return "ask", (f"기록 데이터 일괄 삭제({hit}) — find -delete / rsync --delete 는 rm 처럼 되돌릴 수 없습니다. "
+                           f"먼저 -print 나 rsync -n 으로 지울 목록을 보여 주세요"), sub
         name = egress_secret(sub)
         if name:
             return "ask", f"외부 요청에 시크릿으로 보이는 값({name})이 실립니다 — 환경변수로 넘기세요", sub

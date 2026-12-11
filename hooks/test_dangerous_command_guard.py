@@ -169,6 +169,17 @@ def extra_cases():
         (PASS, "ls bags > notes.txt", rec),                          # 데이터가 아닌 기존 파일
         (PASS, "ros2 bag info bags/run1.mcap 2>/dev/null > /dev/null", rec),
         (PASS, "rsync -a bags/ user@nas:/backup/bags/", rec),        # 원격 대상
+        # rm 없이 지우는 경로: find -delete / rsync --delete
+        (ASK,  "find bags -name '*.mcap' -delete", rec),
+        (ASK,  "cd my_bags && find . -delete", rec),                 # cd 를 따라간다
+        (ASK,  "find /data -name '*.db3' -delete", rec),             # 패턴이 데이터
+        (ASK,  "rsync -a --delete newrun/ my_bags/", rec),
+        (ASK,  "rsync -a --delete-after newrun/ bags/", rec),
+        (PASS, "find . -name '*.pyc' -delete", rec),
+        (PASS, "find bags -name '*.mcap'", rec),                     # 조회만
+        (PASS, "rsync -an --delete newrun/ my_bags/", rec),          # dry-run
+        (PASS, "rsync -a --delete src/ build_out/", rec),
+        (PASS, "rsync -a --delete bags/ user@nas:/backup/bags/", rec),  # 원격 쪽 정리
     ]
     return tmp, data + [
         (ASK,  "sed -i 's/a/b/' install/pkg/share/pkg/config.yaml", ws),
