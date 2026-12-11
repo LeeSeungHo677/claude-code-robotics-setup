@@ -85,7 +85,15 @@ def main():
     import subprocess as sp
     real = [l for l in sp.run(["crontab", "-l"], capture_output=True, text=True)
             .stdout.splitlines() if l.strip() and not l.startswith("#")]
-    shown = [l for l in full.split("\n") if "cron.log" in l or "@reboot" in l]
+    # cron 그룹 제목 다음 줄부터 다음 그룹(├─/└─)까지가 항목이다. 로그 경로는 폭에 맞춰 잘리므로 파일명으로 세지 않는다
+    lines = [ANSI.sub("", l) for l in full.split("\n")]
+    start = next((i for i, l in enumerate(lines) if "cron  (" in l), None)
+    shown = []
+    if start is not None:
+        for l in lines[start + 1:]:
+            if "├─" in l or "└─" in l or not l.strip("│ "):
+                break
+            shown.append(l)
     check(f"crontab {len(real)}줄이 전부 나옴", len(shown) >= len(real) - 1,
           f"crontab {len(real)}줄 / 출력 {len(shown)}줄")
 

@@ -305,6 +305,39 @@ def check_dist_drift(local=C, cfg_path=None):
     return out
 
 
+def _load(name):
+    """bin/ 안의 하이픈 이름 스크립트를 모듈로 읽는다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_").removesuffix(".py"), os.path.join(C, "bin", name))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def check_agent_rules(home=os.path.expanduser("~")):
+    """Codex·Gemini 용 안전 규칙 파일이 CLAUDE.md 와 일치하는가 (2026-12-11)."""
+    try:
+        sync = _load("agent-rules-sync.py")
+    except Exception as e:
+        return [f"- ✗ 생성기를 읽지 못함: {e}"]
+    present = [t for t in sync.targets(home) if os.path.isdir(os.path.dirname(t))]
+    if not present:
+        return ["- 다른 에이전트 CLI 없음 — 건너뜀"]
+    try:
+        want = sync.render(open(os.path.join(home, ".claude", "CLAUDE.md"), encoding="utf-8").read())
+    except (OSError, ValueError) as e:
+        return [f"- 건너뜀 — CLAUDE.md 에서 옮길 절을 찾지 못함 ({e})"]
+    out = []
+    for t in present:
+        cur = open(t, encoding="utf-8").read() if os.path.exists(t) else None
+        short = t.replace(home, "~")
+        if cur == want:
+            out.append(f"- OK `{short}`")
+        else:
+            out.append(f"- ✗ `{short}` {'없음' if cur is None else 'CLAUDE.md 와 어긋남'} — `python3 ~/.claude/bin/agent-rules-sync.py`")
+    return out
+
+
 def main():
     settings = json.load(open(os.path.join(C, "settings.json"), encoding="utf-8"))
     sections = [
@@ -316,6 +349,7 @@ def main():
         ("6. 낡은 메모리", check_memory()),
         ("7. 배포판 drift", check_dist_drift()),
         ("8. 꺼진 스킬 참조", check_off_refs(settings=settings)),
+        ("9. 다른 에이전트 CLI 규칙", check_agent_rules()),
     ]
     for title, lines in sections:
         print(f"### {title}")

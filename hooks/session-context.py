@@ -38,20 +38,22 @@ _DMI = re.compile(r"(?m)^disable-model-invocation:\s*true\b")
 
 
 def _hidden_skills(cwd=None):
+    # 키 단위로 뒤 설정이 앞을 덮는다: 전역 → 프로젝트 settings.json → settings.local.json.
+    # 전에는 "어디서든 off 면 숨김"(합집합)이라 프로젝트에서 다시 켠 스킬을 계속 숨겼다.
+    # 하네스 실측(2026-12-11, claude -p 2회): 프로젝트의 "on"·"name-only" 가 전역 "off" 를 이긴다.
     global _HIDDEN
     if _HIDDEN is None:
-        hidden = set()
+        merged = {}
         paths = [SETTINGS]
         if cwd:
             paths += [os.path.join(cwd, ".claude", n) for n in ("settings.json", "settings.local.json")]
         for path in paths:
             try:
                 with open(path, encoding="utf-8") as f:
-                    so = json.load(f).get("skillOverrides") or {}
-                hidden |= {k for k, v in so.items() if v in ("off", "user-invocable-only")}
+                    merged.update(json.load(f).get("skillOverrides") or {})
             except Exception:
                 continue
-        _HIDDEN = hidden
+        _HIDDEN = {k for k, v in merged.items() if v in ("off", "user-invocable-only")}
     return _HIDDEN
 
 

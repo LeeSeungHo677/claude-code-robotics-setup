@@ -53,10 +53,10 @@ cd claude-code-robotics-setup
 |---|---|---|
 | **skills/** 89 | ROS 2·Nav2·SLAM·매니퓰레이션·인지/학습·시뮬·안전·플릿 운영 + 웹/백엔드/인프라 | 필요할 때만 (개수가 늘어도 비용 없음) |
 | **agents/** 14 | `ros2-reviewer` `robot-safety-reviewer` `robotics-architect` 등 | 이름을 불러야 옴 |
-| **commands/** 48 | `/robot:diagnose` `/robot:preflight` `/ros2:new-node` `/setup:tree` … | 슬래시로 호출 |
+| **commands/** 49 | `/robot:diagnose` `/robot:preflight` `/ros2:new-node` `/setup:tree` … | 슬래시로 호출 |
 | **hooks/** 9 | 위험 명령 차단, 시크릿 차단(파일·외부 요청), colcon 생성물 편집 차단, 프로젝트 check 파일 수정 차단, 세션 시작 배너·인수인계, 버전 감시, 도구 실행 기록, 외부 콘텐츠 지시문 표시, 편집한 `.py` 린트 결과 첨부(opt-in) | 매 도구 호출 |
 | **eval-harness/** | 스킬 라우팅·안전 회귀 평가 케이스 (`claude plugin eval`, README 참고) | 직접 실행할 때만 |
-| **bin/** | `setup-tree.py` — 세팅 전체를 tree 도식으로 (터미널에서 직접 실행) | 부를 때만 |
+| **bin/** | `setup-tree.py` 세팅 tree 도식 · `audit-checks.py` 세팅 점검 · `project-check.py` 프로젝트에 맞는 스킬·opt-in 훅 제안 · `setup-backup.py` 지문 붙은 백업과 `RESTORE.md` · `agent-rules-sync.py` 안전 규칙을 Codex·Gemini 용 파일로 생성 | 부를 때만 |
 | **CLAUDE.md** | 항상 지켜야 하는 규칙 (반론 제기, 실기/시뮬 구분, 계층별 진단 순서 …) | 매 세션 |
 
 로봇 쪽에서 특히 손이 많이 간 스킬:
@@ -113,7 +113,9 @@ claude-code-robotics-setup/
 │   ├── tool-run-log.py              untrusted-content-flag.py
 │   ├── protected-checks-guard.py    lint-on-edit.py
 │   └── hooklib.py · test_*.py
-├── bin/setup-tree.py          세팅 전체를 tree 로 보여준다
+├── bin/                       직접 실행하는 도구 + 각각의 test_*.py
+│   ├── setup-tree.py · audit-checks.py · project-check.py
+│   └── setup-backup.py · agent-rules-sync.py
 ├── eval-harness/              스킬 라우팅·안전 회귀 평가
 ├── assets/                    README 이미지 (로고 · 개요도 · tree 화면)
 └── LICENSE · NOTICE           MIT + 가져온 파일의 원 라이선스 출처
@@ -301,6 +303,7 @@ cp -a ~/.claude/backups/pre-install-<타임스탬프>/. ~/.claude/
 /robot:tuning-log   파라미터 튜닝 기록·비교
 /setup:tree         무엇이 있는지 전체 도식 (스킬 카테고리·에이전트·커맨드·훅)
 /setup:audit        이 세팅 자체의 구조·참조 무결성 점검
+/setup:project-check  지금 프로젝트에 맞는 스킬·opt-in 훅을 근거 파일과 함께 제안 (읽기만)
 ```
 
 ### 4. 무엇이 있는지 보기 — `bin/setup-tree.py`

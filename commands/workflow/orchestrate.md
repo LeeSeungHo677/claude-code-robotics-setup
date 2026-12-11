@@ -30,7 +30,14 @@ Run a multi-step workflow by breaking a complex task into coordinated sub-tasks.
 
 ## Implementation tasks: implement → review → fix loop
 
-When a sub-task **changes code**, run it as this loop instead of a single dispatch. Tasks run one at a time — never two implementers in parallel (they conflict on the same tree).
+When a sub-task **changes code**, run it as this loop instead of a single dispatch. Tasks run one at a time by default — two implementers on the same tree conflict.
+
+**Exception — parallel implementers in separate worktrees** (systems with independent parts, e.g. edge-agent / control-plane / web-dashboard). Allowed only when all hold:
+- **Disjoint files.** Before dispatch, list each task's files; any overlap (lockfiles, shared config, generated code included) → run them in order instead.
+- **Contract first.** Anything both sides use (message schema, API types, `shared/`) is its own earlier task, reviewed and merged before the parallel tasks start. Parallel tasks never edit it; a needed change → `BLOCKED`.
+- **Isolation.** Dispatch each with `isolation: "worktree"`; each gets its own review loop (steps 3–6) against its own `BASE`.
+- **Merge is a stop point.** Show the branches and what each changes; merge only after the user says so. Then run the integration test that crosses both parts (e.g. sim adapter → MQTT → API → UI state) — per-task suites passing does not show the parts fit.
+- At most 3 in parallel; more makes review the bottleneck.
 
 1. **Brief as a file.** Write the task's requirements (exact values, files, `Done when:` check) to `<scratch>/task-N-brief.md`. Record `BASE=$(git rev-parse HEAD)` before dispatching. The dispatch holds: one line of context, the brief path ("read this first — it is your requirements"), interfaces from earlier tasks, and the report path `<scratch>/task-N-report.md`. Never paste earlier tasks' history into it.
 2. **Fresh implementer per task.** It implements, runs the focused tests and then the full suite once, reads its own diff, writes the full report to the report file, and returns only: status (`DONE` / `DONE_WITH_CONCERNS` / `NEEDS_CONTEXT` / `BLOCKED`), a one-line test summary, concerns. It never dispatches subagents (no helper, no reviewer of its own). It does **not commit** unless the user asked for commits in this workflow.

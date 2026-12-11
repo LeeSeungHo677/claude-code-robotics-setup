@@ -270,6 +270,14 @@ def main():
     sm = ANSI.sub("", (out or {}).get("systemMessage", ""))
     ctx = (out or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     check("프로젝트 settings.local.json 의 off 도 반영", "docker-ros2-development" not in sm + ctx, (sm + ctx)[-400:])
+    # 2026-12-11: 프로젝트 설정이 전역 off 를 다시 켠다 (하네스 실측: 프로젝트 값이 키 단위로 우선, "on"·"name-only" 모두 노출)
+    with open(os.path.join(proj, ".claude", "settings.local.json"), "w") as f:
+        json.dump({"skillOverrides": {"python-pro": "on"}}, f)
+    out, _ = emit(proj, {"HOME": h})
+    sm = ANSI.sub("", (out or {}).get("systemMessage", ""))
+    ctx = (out or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+    check("프로젝트가 전역 off 를 'on' 으로 다시 켜면 권한다", "python-pro" in sm + ctx, (sm + ctx)[-400:])
+    check("다시 켜지 않은 전역 off 는 여전히 숨김", "paper-review" not in sm, sm[-400:])
     shutil.rmtree(h, ignore_errors=True); shutil.rmtree(proj, ignore_errors=True)
 
     print(f"\n{7 + 2 - len(fails)}/{7 + 2} 통과" if False else

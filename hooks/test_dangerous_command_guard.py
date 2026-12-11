@@ -97,6 +97,20 @@ CASES = [
     (PASS, "curl -s http://printer.local/printer/info"),
     (PASS, "cat /dev/ttyACM0"),
 
+    # 2026-12-11: 플릿 관제 경로 (VDA5050 over MQTT · 관제 서버 명령 API) — ROS 를 안 거치고 실기가 움직인다
+    (ASK,  "mosquitto_pub -t uagv/v2/vendor/robotA/order -m '{}'"),
+    (ASK,  "mosquitto_pub -h broker -t uagv/v2/vendor/robotB/instantActions -f a.json"),
+    (ASK,  "cd edge && mosquitto_pub -t robot/r1/cmd_vel -m 0.2"),
+    (ASK,  "mqttx pub -t uagv/v2/a/b/order -m '{}'"),
+    (ASK,  "python3 -c 'import paho.mqtt.publish as p; p.single(\"uagv/v2/a/b/order\", \"{}\")'"),
+    (ASK,  "curl -X POST localhost:8000/api/robots/r1/order -d '{}'"),
+    (ASK,  "curl -s localhost:8000/api/instant-actions --json '{\"actionType\":\"startPause\"}'"),
+    (ASK,  "http POST :8000/api/dispatch robot=r1"),
+    (PASS, "mosquitto_sub -t 'uagv/v2/#' -C 5"),                 # 구독(조회)
+    (PASS, "mosquitto_pub -t uagv/v2/vendor/robotA/state -f state.json"),  # 상태 발행(로봇→서버 쪽, 시뮬 주입)
+    (PASS, "curl -s localhost:8000/api/orders"),                  # 조회(GET)
+    (PASS, "curl -X POST localhost:8000/api/alarms/ack -d '{}'"),  # 알람 확인 — 구동 아님
+
     # ── 통과해야 하는 것 (오탐 방지) ──
     (PASS, "ls -la"),
     (PASS, "git status --short"),
@@ -165,6 +179,7 @@ def main():
         return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
     hint_cases = [("cd ws && ros2 launch bringup robot.launch.py", True),
                   ("cansend can0 123#DEADBEEF", True),
+                  ("mosquitto_pub -t uagv/v2/a/b/order -m x", True),
                   ("rm -r old_dir", False)]
     for cmd, want in hint_cases:
         got = "다음 할 일" in reason_of(cmd)

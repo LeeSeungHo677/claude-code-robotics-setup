@@ -865,6 +865,18 @@ class FiducialDetector:
         return vis
 ```
 
+**Single-tag pose ambiguity (local addition, 2026-12-11).** A planar square has two PnP solutions
+that fit the four corners almost equally well when the tag is small in the image or seen near
+face-on — the estimate then flips between two orientations frame to frame (the "flipping axis").
+- Use `cv2.solvePnPGeneric(..., flags=cv2.SOLVEPNP_IPPE_SQUARE)`; it returns both solutions with
+  their reprojection errors. If `err_best / err_second > ~0.6` treat the orientation as unreliable:
+  use only the position, or reject the frame.
+- Prefer several tags on one rigid board (or a ChArUco board) solved as one PnP — no ambiguity.
+- Temporal filtering does not fix it; it averages two wrong answers.
+- In hand-eye calibration, one flipped sample corrupts the whole solve: check each sample's
+  reprojection error and the ambiguity ratio, drop outliers, and collect views with real rotation
+  about at least two axes (pure translation leaves the rotation unobservable).
+
 ### Semantic Segmentation for Manipulation
 
 ```python
