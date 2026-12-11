@@ -247,6 +247,68 @@ def write_targets(sub):
     return [x for x in targets if x and not x.startswith("/dev/")]
 
 
+# ── 기록 데이터 덮어쓰기 (2026-12-11) ────────────────────────────────────────
+# 위 rm 규칙은 '삭제' 만 본다. `> run.mcap`, `cp/mv x bags/run.mcap`, `tee`, `dd of=` 로 기존 녹화를
+# 갈아엎는 경로는 그대로 통과했다. 새 이름으로 쓰는 건 정상 작업이라 '이미 있는 대상' 일 때만 묻는다.
+# 덧붙이기(>>, tee -a)와 덮어쓰기 금지 옵션(cp -n, rsync --ignore-existing)은 대상이 아니다.
+DATA_PATH_RX = re.compile(r"(?i)(\.(mcap|db3|bag)$|(^|/)(\w*_)?bags?(/|$)|(^|/)rosbag2?[^/]*(/|$)|(^|/)datasets?(/|$))")
+CLOBBER_RX = re.compile(r"(?<![<0-9&>])>\|?(?!>)\s*([^\s;&|<>]+)")
+NO_CLOBBER = ("-n", "--no-clobber", "-i", "--interactive", "--ignore-existing", "--dry-run")   # rsync -n 은 dry-run
+
+
+def clobber_targets(sub):
+    """덮어쓰는 대상들: (대상, 원본 목록, 명령). 원본은 대상이 디렉토리일 때 그 안의 같은 이름을 보려고 쓴다."""
+    out = [(m.group(1).strip("'\""), [], ">") for m in CLOBBER_RX.finditer(sub)]
+    try:
+        toks = shlex.split(sub)
+    except ValueError:
+        toks = sub.split()
+    if not toks:
+        return out
+    cmd, args = os.path.basename(toks[0].lstrip("\\")), toks[1:]
+    nonopt = [a for a in args if not a.startswith("-")]
+    if cmd == "tee" and not any(a in ("-a", "--append") for a in args):
+        out += [(a, [], cmd) for a in nonopt]
+    elif cmd == "dd":
+        out += [(a[3:], [], cmd) for a in args if a.startswith("of=")]
+    elif cmd in ("cp", "mv", "install", "rsync") and len(nonopt) >= 2:
+        if not any(a in NO_CLOBBER or (a[:1] == "-" and a[1:2] != "-" and "n" in a) for a in args):
+            out.append((nonopt[-1], nonopt[:-1], cmd))
+    return [(t, s, c) for t, s, c in out if t and not t.startswith("/dev/") and not re.match(r"^[\w.-]+@?[\w.-]*:", t)]
+
+
+def data_clobber(sub, cwd):
+    """기존 기록 데이터를 덮어쓰면 그 경로를, 아니면 None."""
+    for target, srcs, cmd in clobber_targets(sub):
+        raw = os.path.expanduser(target)
+        if re.search(r"[$*?\[`]", raw):            # 변수·glob — 확인할 수 없으니 데이터 경로면 묻는다
+            if DATA_PATH_RX.search(raw.rstrip("/") + ("/" if raw.endswith("/") else "")):
+                return target
+            continue
+        path = os.path.normpath(os.path.join(cwd or os.getcwd(), raw))
+        if os.path.isdir(path):
+            if cmd == "rsync" and any(s.endswith("/") for s in srcs):
+                if DATA_PATH_RX.search(path + "/") and os.listdir(path):
+                    return target
+            for s in srcs:
+                cand = os.path.join(path, os.path.basename(s.rstrip("/")))
+                if os.path.exists(cand) and DATA_PATH_RX.search(cand + ("/" if os.path.isdir(cand) else "")):
+                    return cand
+        elif os.path.exists(path) and DATA_PATH_RX.search(path):
+            return target
+    return None
+
+
+def _cd(sub, cwd):
+    try:
+        toks = shlex.split(sub)
+    except ValueError:
+        return cwd
+    if len(toks) >= 2 and toks[0] in ("cd", "pushd") and not re.search(r"[$*?`]", toks[1]):
+        return os.path.normpath(os.path.join(cwd or os.getcwd(), os.path.expanduser(toks[1])))
+    return cwd
+
+
 # ── 외부 요청에 시크릿이 실리는 경로 (2026-10-18) ────────────────────────────
 # secret-scanner 는 파일 쓰기만 본다. `curl -H "Authorization: Bearer <실제 토큰>"` 은 그대로 나갔다.
 # 패턴은 secret-scanner 의 것을 그대로 쓴다 (두 곳에 따로 두면 한쪽이 낡는다).
@@ -287,7 +349,13 @@ def decide(command, cwd=None):
         for rx, why in ASK_RULES:
             if rx.search(sub):
                 return "ask", why, sub
+    cur = cwd
     for sub in split_commands(command):
+        cur = _cd(sub, cur)
+        hit = data_clobber(sub, cur)
+        if hit:
+            return "ask", (f"기존 기록 데이터 덮어쓰기({hit}) — rosbag/데이터셋은 재수집 비용이 큽니다. "
+                           f"새 이름으로 쓰거나 cp -n 을 쓰세요"), sub
         name = egress_secret(sub)
         if name:
             return "ask", f"외부 요청에 시크릿으로 보이는 값({name})이 실립니다 — 환경변수로 넘기세요", sub
