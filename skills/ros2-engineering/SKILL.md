@@ -9,7 +9,7 @@ description: >
 
 # ROS 2 Engineering Skills
 
-<!-- 출처: dbwls99706/ros2-engineering-skills v1.9.1 99b9bc6 (Apache-2.0), 2026-11-25 재동기화 (이전: v1.8.1 + f69417c, 2026-11-21).
+<!-- 출처: dbwls99706/ros2-engineering-skills v1.11.0 fb4a6c1 (Apache-2.0), 2026-12-11 재동기화 (이전: v1.9.1 99b9bc6 2026-11-25 · v1.8.1 + f69417c 2026-11-21).
      로컬 수정: 프론트매터(name·description) 로컬 유지 · 업스트림 hooks/hooks.json·.claude-plugin 미포함 ·
      docs/ 는 SKILL.md·validate_skill 이 가리키는 3개만 · 라우터에 로컬 행 1개 · 아래 로컬 주의 블록 -->
 
@@ -91,7 +91,7 @@ constraints and lookup routes, not a checklist to execute on every request.
 | Sensor drivers, clock sync, extrinsics | `references/sensor-integration.md` |
 | Unit/integration tests, launch_testing, CI | `references/testing.md` |
 | Gate provenance, diagnostic validity, authorization, recovery evidence | `references/evidence-progression.md` |
-| Debugging, tracing, profiling, rosbag2, CLI | `references/debugging.md` |
+| Debugging, tracing, profiling, rosbag2, CLI, a blank RViz display or empty replay | `references/debugging.md` |
 | Which install, configuration, or publisher actually runs | `references/runtime-provenance.md` |
 | Offline ROS map/bag post-processing, saved artifact lineage | `references/artifact-lineage.md` |
 | Faults across ROS, network, bridge, and driver layers | `references/system-diagnostics.md` |
@@ -170,7 +170,7 @@ only for an authorized launch.
 | Run an authorized launch (POSIX) | `scripts/launch_supervisor.py` |
 | Compare declared offered/requested QoS | `scripts/qos_checker.py` |
 | Audit QoS declarations across a package (static) | `scripts/qos_audit.py` |
-| Inspect rosbag2 QoS metadata | `scripts/rosbag2_qos_checker.py` |
+| Compare the QoS recorded in a bag with a subscriber | `scripts/rosbag2_qos_checker.py` |
 | Inspect a proposed tool command/edit | `scripts/skill_validate_hook.py` |
 | Review workspace findings after a task | `scripts/skill_stop_hook.py` |
 
