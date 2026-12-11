@@ -138,7 +138,50 @@ def extra_cases():
     web = os.path.join(tmp, "web")
     os.makedirs(os.path.join(web, "build"))
     tok = "ghp_" + "b" * 36
-    return tmp, [
+    # 2026-12-11: 기존 기록 데이터 덮어쓰기 (rm 이 아닌 경로). '이미 있는 대상' 일 때만 묻는다.
+    rec = os.path.join(tmp, "rec")
+    for d in ("bags", "my_bags/run1", "datasets", "bags/archive", "newrun"):
+        os.makedirs(os.path.join(rec, d), exist_ok=True)
+    for f in ("bags/run1.mcap", "my_bags/run1/metadata.yaml", "datasets/train.parquet",
+              "datasets/README.md", "run1.mcap", "notes.txt", "newrun/a.mcap"):
+        open(os.path.join(rec, f), "w").close()
+    os.makedirs(os.path.join(rec, "run1"), exist_ok=True)
+    data = [
+        (ASK,  "echo hi > bags/run1.mcap", rec),
+        (ASK,  "cp new.mcap bags/run1.mcap", rec),
+        (ASK,  "mv other.mcap bags/run1.mcap", rec),
+        (ASK,  "cp run1.mcap bags/", rec),                           # 디렉토리 안 같은 이름
+        (ASK,  "cd bags && cp ../x.mcap run1.mcap", rec),            # cd 를 따라간다
+        (ASK,  "cat a | tee datasets/train.parquet", rec),
+        (ASK,  "python3 conv.py > datasets/train.parquet", rec),
+        (ASK,  "rsync -a newrun/ my_bags/run1/", rec),
+        (ASK,  "cp -r run1 my_bags/", rec),
+        (ASK,  "dd if=/dev/zero of=bags/run1.mcap bs=1M count=1", rec),
+        (ASK,  "cp x.mcap $OUT/run1.mcap", rec),                     # 확인 불가 → 데이터 경로면 묻는다
+        (ASK,  f"cp x.mcap {rec}/bags/run1.mcap", None),             # 절대경로
+        (PASS, "cp new.mcap bags/run2.mcap", rec),                   # 새 이름
+        (PASS, f"cp bags/run1.mcap {tmp}/backup.mcap", rec),         # 데이터를 '읽어서' 복사
+        (PASS, "cp -n x.mcap bags/run1.mcap", rec),
+        (PASS, "rsync -an newrun/ my_bags/run1/", rec),              # dry-run
+        (PASS, "echo note >> datasets/README.md", rec),              # 덧붙이기
+        (PASS, "tee -a datasets/README.md", rec),
+        (PASS, "mv bags/run1.mcap bags/archive/", rec),              # archive 안에 같은 이름 없음
+        (PASS, "ls bags > notes.txt", rec),                          # 데이터가 아닌 기존 파일
+        (PASS, "ros2 bag info bags/run1.mcap 2>/dev/null > /dev/null", rec),
+        (PASS, "rsync -a bags/ user@nas:/backup/bags/", rec),        # 원격 대상
+        # rm 없이 지우는 경로: find -delete / rsync --delete
+        (ASK,  "find bags -name '*.mcap' -delete", rec),
+        (ASK,  "cd my_bags && find . -delete", rec),                 # cd 를 따라간다
+        (ASK,  "find /data -name '*.db3' -delete", rec),             # 패턴이 데이터
+        (ASK,  "rsync -a --delete newrun/ my_bags/", rec),
+        (ASK,  "rsync -a --delete-after newrun/ bags/", rec),
+        (PASS, "find . -name '*.pyc' -delete", rec),
+        (PASS, "find bags -name '*.mcap'", rec),                     # 조회만
+        (PASS, "rsync -an --delete newrun/ my_bags/", rec),          # dry-run
+        (PASS, "rsync -a --delete src/ build_out/", rec),
+        (PASS, "rsync -a --delete bags/ user@nas:/backup/bags/", rec),  # 원격 쪽 정리
+    ]
+    return tmp, data + [
         (ASK,  "sed -i 's/a/b/' install/pkg/share/pkg/config.yaml", ws),
         (ASK,  "cp fix.py build/pkg/fix.py", ws),
         (ASK,  "echo x > log/pkg/note.txt", ws),
