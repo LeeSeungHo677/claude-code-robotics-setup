@@ -106,7 +106,7 @@ SKILL_GROUPS = [
         "rl-training", "imitation-learning", "vla-vlm-robotics", "ml-pipeline",
         "gpu-optimization", "cloud-gpu-job"]),
     ("시뮬레이션 · sim2real", [
-        "mujoco", "gazebo", "nvidia-isaac", "sim-to-real-check"]),
+        "mujoco", "gazebo", "nvidia-isaac", "sim-to-real-check", "real-to-sim"]),
     ("하드웨어 · 통신 · 원격", [
         "fieldbus-comm", "robot-networking", "teleoperation"]),
     ("현장 운영 · 안전 · 데이터", [
@@ -477,7 +477,8 @@ def render(show_desc=False, query=None):
             ww = max(dw(w) for w, _, _ in rows) + 2
             sw = max(dw(s) for _, s, _ in rows) + 2
             for when, script, log in rows:
-                tail = dim(clip("→ " + log, W - 30)) if log else ""
+                # 남은 폭 = 전체 - (막대 + 들여쓰기 + 시각 칸 + 스크립트 칸). 고정값 W-30 은 긴 스크립트 이름에서 넘쳤다
+                tail = dim(clip("→ " + log, W - dw(bar) - 3 - ww - sw)) if log else ""
                 body.append((dim(bar) + "   " + pad(yellow(when), ww)
                              + pad(cyan(script), sw) + tail).rstrip())
         else:

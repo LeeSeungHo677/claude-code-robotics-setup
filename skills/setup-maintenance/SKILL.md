@@ -124,6 +124,19 @@ description: >
 - deny > ask > allow 순으로 우선한다.
 - **하드웨어를 움직이는 명령은 절대 allow 에 넣지 않는다.** ask 가 최대다.
 
+## 바꾸기 전 — 백업
+
+여러 파일을 고치는 회차(훅·CLAUDE.md·settings 포함)는 시작 전에 대상 파일을 한 번에 백업한다.
+`~/.claude` 는 git 저장소가 아니라 되돌릴 기준이 따로 없다.
+
+```bash
+python3 ~/.claude/bin/setup-backup.py <라벨> <파일>...      # 없는 파일도 적는다 → "새로 만들 파일"로 기록
+python3 ~/.claude/bin/setup-backup.py --verify ~/.claude/backups/<라벨>-<시각>
+```
+
+`backups/<라벨>-<시각>/RESTORE.md` 에 지문 확인 명령과 되돌리는 `cp` 명령이 들어 있다 — 스크립트 없이도 복원된다.
+프로젝트 설정(`<프로젝트>/.claude/settings.local.json`)을 바꿀 때도 같은 도구로 먼저 백업한다.
+
 ## 변경 후 반드시 검증
 
 ```bash

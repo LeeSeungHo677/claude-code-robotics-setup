@@ -513,6 +513,7 @@ with sync_playwright() as p:
 | **운영자·관제 대시보드, 내부 도구** | 이 스킬의 절차 전부(3a 포함) + `ui-ux-design`. 필수는 [operational-ui.md](references/operational-ui.md) 의 안전 최소선 2개뿐, 나머지는 참고 |
 | 제품·앱·플랫폼 화면 | 이 스킬의 절차 전부(방향 문서·시안 2~3·lint) + `ui-ux-design` |
 | 제품 소개·랜딩·데모·고객 시연용 | `frontend-design` 의 개성 있는 미학이 주도. 절차·lint 는 이 스킬 |
+| 3D 장면(디지털 트윈·3D 관제 뷰·R3F/three) | 위 해당 행 + [3d-scene-brief.md](references/3d-scene-brief.md) 5블록을 먼저 채운다 |
 | 레퍼런스 분석, Figma 라이브러리 기준 작업, Stitch | [reference-extraction.md](references/reference-extraction.md) |
 | 차트·그래프 | 번들 스킬 `dataviz` |
 | 접근성 세부 | `accessibility-wcag` |

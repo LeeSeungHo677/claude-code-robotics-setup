@@ -147,6 +147,9 @@ ASK_RULES = [
     (re.compile(r"\brm\s+(-\S*\s+)*-\S*[rR]"), "재귀 삭제(rm -r) — 디렉토리 전체가 사라집니다"),
 ]
 
+# MQTT 토픽·메시지에서 '동작 명령' 으로 보는 낱말 (VDA5050 order·instantActions + 흔한 명령 토픽 이름)
+_FLEET_CMD = r"(?<![a-z])(order|instant_?actions|cmd\w*|commands?|control|teleop|move|goals?|e-?stop)(?![a-z])"
+
 # 실기를 움직이는 명령. 사유 뒤에 HW_HINT(다음에 할 일)가 붙는다 — 확인창이 '왜 막혔나' 만이 아니라
 # '대신 무엇을 하나' 를 말해야 같은 명령을 재시도하지 않는다 (출처: OpenAI harness engineering — 린트 메시지를 수정 지침으로).
 HW_ASK_RULES = [
@@ -192,6 +195,18 @@ HW_ASK_RULES = [
     (re.compile(r"/printer/print/(start|resume)\b|/printer/gcode/script\b"), "프린트 시작/G-code 실행(Moonraker)"),
     (re.compile(r"/api/(job|files/\S+)\b.*\b(start|print|select)\b"), "프린트 시작(OctoPrint)"),
     (re.compile(r">\s*/dev/tty(USB|ACM)\d"), "직렬 장치에 직접 쓰기 — 프린터·CNC·보드가 명령을 실행합니다"),
+
+    # 2026-12-11: 플릿 관제 경로. 관제 콘솔은 ROS 를 안 거치고 VDA5050 order/instantActions(MQTT)와
+    # 관제 서버 REST 로 실기를 움직인다 — 위 목록에는 이 경로가 없었다(전체 검수에서 실제 페이로드로 확인).
+    # 조회(mosquitto_sub, GET)와 상태 발행(state/visualization/connection/factsheet)은 통과시킨다.
+    (re.compile(r"(?i)\b(mosquitto_pub|mqttx\s+pub|mqtt\s+pub)\b.*" + _FLEET_CMD),
+     "MQTT 명령 발행(VDA5050 order/instantActions 등) — 관제 경로로 실기가 움직입니다"),
+    (re.compile(r"(?i)\b(python3?|node)\s+(-\S+\s+)*-[ce]\b(?=.*\b(publish|single)\b)(?=.*" + _FLEET_CMD + ")"),
+     "인라인 스크립트로 MQTT 명령 발행 — 관제 경로로 실기가 움직입니다"),
+    (re.compile(r"(?i)\b(curl|wget|http|https|xh)\b"
+                r"(?=\s+(POST|PUT|PATCH)\s|.*(-X\s*(POST|PUT|PATCH)|--request\s+(POST|PUT|PATCH)|\s(-d|--data\S*|--json|-F|--form)\s))"
+                r"(?=.*/\S*(?<![a-z])(orders?|instant-?actions|commands?|cmd\w*|dispatch|teleop|e-?stop|move|goals?|missions?)(?![a-z]))"),
+     "관제 서버에 동작 명령 전송(order/dispatch/teleop 등) — 실기가 움직일 수 있습니다"),
 ]
 ASK_RULES = ASK_RULES + HW_ASK_RULES
 

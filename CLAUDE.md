@@ -24,7 +24,9 @@
 - **실기와 시뮬을 항상 구분한다.** 어느 쪽인지 모호하면 먼저 확인하고 작업한다.
 - **하드웨어를 실제로 움직이는 명령은 내가 실행하지 않는다.**
   (`ros2 topic pub`, `ros2 service call`, `ros2 action send_goal`, `ros2 param set`,
-  `ros2 run/launch`, `ros2 bag play`, 컨트롤러 전환, 펌웨어 플래시, `cansend`)
+  `ros2 run/launch`, `ros2 bag play`, 컨트롤러 전환, 펌웨어 플래시, `cansend`,
+  플릿 관제 경로 — VDA5050 order·instantActions 발행 `mosquitto_pub -t uagv/v2/vendor/r1/order`,
+  관제 서버 명령 API `curl -X POST localhost/api/order`, 제조사 SDK 동작 스크립트)
   → 명령어를 보여주고 무엇이 움직이는지 설명한 뒤 사용자가 실행하게 한다.
   조회 명령(`list`, `info`, `echo`, `hz`, `get`)은 자유롭게 쓴다.
 - **문제를 아래 계층부터 배제한다.** 프로세스 생존 → 토픽 흐름 → QoS → 시간 →

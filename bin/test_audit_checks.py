@@ -121,6 +121,7 @@ def main():
     check("'### 7. 배포판 drift' 헤더", "### 7. 배포판 drift" in r.stdout, r.stdout[-300:])
 
     check("'### 8. 꺼진 스킬 참조' 헤더", "### 8. 꺼진 스킬 참조" in r.stdout, r.stdout[-300:])
+    check("'### 9. 다른 에이전트 CLI 규칙' 헤더", "### 9. 다른 에이전트 CLI 규칙" in r.stdout, r.stdout[-300:])
 
     # 9) 3단계 꺼진/수동 분리 + 8단계 꺼진 스킬 참조 (2026-11-21)
     with tempfile.TemporaryDirectory() as root:
@@ -160,6 +161,24 @@ def main():
         out = ac.check_budget(root, st)
         check("예산 — 가장 긴 MEMORY.md 의 줄 수와 프로젝트 이름", any(l.startswith("| MEMORY.md lines | 3 |") for l in out)
               and any("`-p-big` (3줄" in l for l in out), out)
+
+        # 9) 다른 에이전트 CLI 규칙 drift (2026-12-11)
+        h = os.path.join(root, "h9")
+        w(h, ".claude/CLAUDE.md", "## 로봇 작업 기본 규칙\n- a\n## 안전\n- b\n")
+        os.makedirs(os.path.join(h, ".codex"))
+        out = ac.check_agent_rules(home=h)
+        check("다른 CLI 규칙 — 파일 없으면 ✗ 와 고치는 명령", any("✗" in l for l in out)
+              and any("agent-rules-sync.py" in l for l in out), out)
+        ac._load("agent-rules-sync.py").main([], home=h)
+        out = ac.check_agent_rules(home=h)
+        check("다른 CLI 규칙 — 생성 후 OK", all("✗" not in l for l in out) and any("OK" in l for l in out), out)
+        h2 = os.path.join(root, "h9b")
+        w(h2, ".claude/CLAUDE.md", "## 다른 제목\n")
+        check("다른 CLI 규칙 — CLI 없으면 건너뜀", ac.check_agent_rules(home=h2) == ["- 다른 에이전트 CLI 없음 — 건너뜀"])
+        os.makedirs(os.path.join(h2, ".gemini"))
+        out = ac.check_agent_rules(home=h2)
+        check("다른 CLI 규칙 — 절이 없는 CLAUDE.md 는 ✗ 가 아니라 건너뜀", all("✗" not in l for l in out)
+              and "건너뜀" in out[0], out)
 
     print(f"\n실패 {len(fails)}건" + (f": {fails}" if fails else " — 전부 통과"))
     sys.exit(1 if fails else 0)
