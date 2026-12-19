@@ -175,7 +175,7 @@ def main():
         h2 = os.path.join(root, "h9b")
         w(h2, ".claude/CLAUDE.md", "## 다른 제목\n")
         check("다른 CLI 규칙 — CLI 없으면 건너뜀", ac.check_agent_rules(home=h2) == ["- 다른 에이전트 CLI 없음 — 건너뜀"])
-        os.makedirs(os.path.join(h2, ".gemini"))
+        os.makedirs(os.path.join(h2, ".codex"))
         out = ac.check_agent_rules(home=h2)
         check("다른 CLI 규칙 — 절이 없는 CLAUDE.md 는 ✗ 가 아니라 건너뜀", all("✗" not in l for l in out)
               and "건너뜀" in out[0], out)

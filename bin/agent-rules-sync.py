@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""다른 에이전트 CLI(Codex·Gemini)에 CLAUDE.md 의 안전 규칙만 옮긴다.
+"""다른 에이전트 CLI(Codex)에 CLAUDE.md 의 안전 규칙만 옮긴다.
 
-  python3 ~/.claude/bin/agent-rules-sync.py           # ~/.codex/AGENTS.md, ~/.gemini/GEMINI.md 갱신
+  python3 ~/.claude/bin/agent-rules-sync.py           # ~/.codex/AGENTS.md 갱신
   python3 ~/.claude/bin/agent-rules-sync.py --check   # 어긋났으면 exit 1 (audit-checks 가 쓴다)
 
-왜: 같은 기계에서 codex·gemini 도 쓰는데(예: Mundo 의 복원 에이전트 기본값이 Codex) 그쪽엔
+왜: 같은 기계에서 codex 도 쓰는데(예: Mundo 의 복원 에이전트 기본값이 Codex) 그쪽엔
 "하드웨어 명령을 직접 실행하지 않는다" 같은 규칙이 없었다 (2026-12-11 검수).
 손으로 복사하면 CLAUDE.md 가 바뀔 때 어긋나므로 생성한다. 대상 파일을 직접 고치지 않는다.
 옮기는 것: 「로봇 작업 기본 규칙」 과 「안전」 절 전체. 응답 형식·컨텍스트 효율 같은 Claude 전용 내용은 옮기지 않는다.
@@ -19,7 +19,7 @@ MARK = "<!-- 생성 파일: ~/.claude/bin/agent-rules-sync.py 가 ~/.claude/CLAU
 
 
 def targets(home=HOME):
-    return [os.path.join(home, ".codex", "AGENTS.md"), os.path.join(home, ".gemini", "GEMINI.md")]
+    return [os.path.join(home, ".codex", "AGENTS.md")]
 
 
 def extract(claude_md):
