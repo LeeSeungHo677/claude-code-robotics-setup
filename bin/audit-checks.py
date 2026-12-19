@@ -315,7 +315,7 @@ def _load(name):
 
 
 def check_agent_rules(home=os.path.expanduser("~")):
-    """Codex·Gemini 용 안전 규칙 파일이 CLAUDE.md 와 일치하는가 (2026-12-11)."""
+    """Codex 용 안전 규칙 파일이 CLAUDE.md 와 일치하는가 (2026-12-11)."""
     try:
         sync = _load("agent-rules-sync.py")
     except Exception as e:

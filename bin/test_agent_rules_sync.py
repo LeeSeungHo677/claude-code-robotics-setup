@@ -42,7 +42,7 @@ MD = """# 글로벌
 
 with tempfile.TemporaryDirectory() as h:
     os.makedirs(os.path.join(h, ".claude"))
-    os.makedirs(os.path.join(h, ".codex"))          # gemini 는 없는 기계
+    os.makedirs(os.path.join(h, ".codex"))
     with open(os.path.join(h, ".claude", "CLAUDE.md"), "w", encoding="utf-8") as f:
         f.write(MD)
     out = m.render(MD)
@@ -55,7 +55,12 @@ with tempfile.TemporaryDirectory() as h:
     rc, o = run([], h)
     a = os.path.join(h, ".codex", "AGENTS.md")
     check("생성", rc == 0 and os.path.exists(a), o)
-    check("없는 CLI 디렉토리는 만들지 않는다", not os.path.exists(os.path.join(h, ".gemini")))
+    with tempfile.TemporaryDirectory() as h0:      # codex 가 없는 기계
+        os.makedirs(os.path.join(h0, ".claude"))
+        with open(os.path.join(h0, ".claude", "CLAUDE.md"), "w", encoding="utf-8") as f:
+            f.write(MD)
+        rc0, _ = run([], h0)
+        check("없는 CLI 디렉토리는 만들지 않는다", rc0 == 0 and not os.path.exists(os.path.join(h0, ".codex")))
     rc, _ = run(["--check"], h)
     check("생성 직후 --check 통과", rc == 0)
 
