@@ -20,7 +20,7 @@ tools: ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch"
 ## 딥러닝이 필요한지 먼저 판단
 
 - 마커 인식 → AprilTag/ArUco (학습 불필요, 정확, 설명 가능). 단, 태그 1장은 자세가 두 해 사이에서 뒤집힐 수 있다 —
-  여러 태그 보드를 쓰거나 IPPE 두 해의 오차 비를 확인 (`robot-perception` 스킬의 single-tag ambiguity)
+  여러 태그 보드를 쓰거나 IPPE 두 해의 오차 비를 확인 (`~/.claude/skills/robot-perception/SKILL.md` 의 single-tag ambiguity — 꺼진 스킬, 필요하면 Read)
 - 색·형상이 명확 → 고전 CV
 - 평면·바닥 제거 → RANSAC
 - 미지 물체, 다양한 조명·배경, 의미 이해 → 딥러닝
@@ -55,7 +55,7 @@ tools: ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch"
 | 대상 하드웨어 | **배포 장비에서** 잰 FPS·지연 (학습 GPU 수치가 아님) |
 | 재현 기록 | 커밋 해시, 설정 파일, 데이터셋 버전, 시드, 체크포인트 경로 |
 
-학습 루프·추적 도구는 `ml-pipeline`, 정책 학습 세부는 `imitation-learning` 스킬.
+학습 루프·추적 도구는 `~/.claude/skills/ml-pipeline/SKILL.md`, 정책 학습 세부는 `~/.claude/skills/imitation-learning/SKILL.md` (꺼진 스킬 — 필요하면 Read).
 
 ## 학습 정책 (모방학습/RL)
 

@@ -30,6 +30,7 @@ agents 5개: `error-detective` `performance-engineer` `research-analyst`
 | `design-system` 「만드는 절차」(triage·편집 전 방향 제시·copy 먼저·세계/풍부한 곳/서명) | [heydamir/unslop](https://github.com/heydamir/unslop) @620163e | CC BY 4.0 | 아이디어만 재서술 (SKILL.md 출처 주석) |
 | `design-system/references/design-md.md` | [Google DESIGN.md](https://github.com/google-labs-code/stitch-skills) 형식 · google-labs-code/stitch-skills @75f4696 | Apache-2.0 | 섹션 구성 참고, 내용 직접 작성 |
 | `design-system/references/operational-ui.md` | ISA-101 · EEMUA 191 · HP-HMI (벤더 해설 경유), Astro UXDS, Few, Tufte 등 | — | 원리 요약, 문장 직접 작성 (파일 머리 주석에 출처 등급) |
+| `doc-writing-ko/references/ai-tell-quick-rules.md` (+ `LICENSE-im-not-ai`) | [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai) `skills/humanize-korean/references/quick-rules.md` @2b38e63 | MIT, Copyright (c) 2026 epoko77-ai | 원문 그대로(파일 머리 주석에 출처 고지, 라이선스 파일 동봉). 원본의 scripts·agents·install.sh 는 미포함. `SKILL.md` 는 직접 작성 |
 | `tdd-mastery`·`error-detective`·`/git:worktree`·`/workflow:orchestrate` 의 추가 절 | [obra/superpowers](https://github.com/obra/superpowers) v7.0.2 | MIT | 아이디어 요약·재구성 (각 절 끝에 출처 주석). 원문 복사 아님 |
 | `CLAUDE.md` 의 반론 제기·컨텍스트 효율 아이디어 | [workdd/my_claude_code_setting](https://github.com/workdd/my_claude_code_setting) | 원 저장소 확인 요망 | 아이디어 차용, 문장은 직접 작성 |
 
