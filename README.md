@@ -4,7 +4,7 @@
 
 <h3>로봇(ROS 2) 개발자를 위한 Claude Code <code>~/.claude</code> 세팅</h3>
 
-스킬 89 · 에이전트 14 · 커맨드 48 · 훅 9 (훅 테스트 150종 이상)
+스킬 91 · 에이전트 14 · 커맨드 48 · 훅 9 (훅 테스트 150종 이상)
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/LeeSeungHo677/claude-code-robotics-setup?style=flat-square&color=58a6ff" alt="license"></a>
@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/python-3.8%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.8+">
 </p>
 
-<sub>English: A Claude Code configuration for robotics/ROS 2 development — 89 skills, 14 agents,
+<sub>English: A Claude Code configuration for robotics/ROS 2 development — 91 skills, 14 agents,
 48 commands, and 9 tested hooks. Documentation is in Korean; skill trigger descriptions are
 bilingual, so skill routing works with English prompts too.</sub>
 
@@ -308,7 +308,7 @@ cp -a ~/.claude/backups/pre-install-<타임스탬프>/. ~/.claude/
 
 ### 4. 무엇이 있는지 보기 — `bin/setup-tree.py`
 
-스킬이 89개라 목록만으로는 안 잡힌다. 카테고리별 트리로 본다.
+스킬이 91개라 목록만으로는 안 잡힌다. 카테고리별 트리로 본다.
 
 ```bash
 python3 ~/.claude/bin/setup-tree.py            # 전체 (약 110줄)
